@@ -8,9 +8,12 @@
 //! Usage:
 //! - `caccia` — the MCP server (unknown arguments are warned
 //!   about and ignored).
-//! - The instance fronted is `$CACCIA_SEARXNG_URL`, defaulting
-//!   to `http://127.0.0.1:8888` — the loopback, socket-activated
-//!   SearXNG service. The instance is an access layer (upstream
+//! - The instance fronted is `$CACCIA_SEARXNG_URL`, else the
+//!   `searxng_url` key of the XDG config file
+//!   (`$XDG_CONFIG_HOME/caccia/caccia.toml`, else
+//!   `~/.config/caccia/caccia.toml`; `--config <path>` names a
+//!   different file), defaulting to `http://127.0.0.1:8888` —
+//!   the loopback, socket-activated SearXNG service. The instance is an access layer (upstream
 //!   SearXNG run unmodified under its AGPL terms), never an
 //!   index: caccia holds no index of its own.
 
@@ -65,13 +68,87 @@ async fn run(client: Client) -> std::io::Result<()> {
     guard_result.and(serve_result)
 }
 
+/// The XDG config file's recognised keys. Unknown keys are
+/// refused (a typo must not silently drop a setting).
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileConfig {
+    searxng_url: Option<String>,
+}
+
+/// Where the config file lives: an explicit `--config` path
+/// wins, else `$XDG_CONFIG_HOME/caccia/caccia.toml`, else
+/// `~/.config/caccia/caccia.toml`.
+fn config_path(explicit: Option<&str>) -> Option<std::path::PathBuf> {
+    if let Some(path) = explicit {
+        return Some(std::path::PathBuf::from(path));
+    }
+    let base = match std::env::var("XDG_CONFIG_HOME") {
+        Ok(dir) if !dir.is_empty() => std::path::PathBuf::from(dir),
+        _ => std::path::PathBuf::from(std::env::var("HOME").ok()?).join(".config"),
+    };
+    Some(base.join("caccia").join("caccia.toml"))
+}
+
+/// Load the config file when one exists. A missing file is not
+/// an error (compiled-in defaults apply); a malformed file is.
+fn load_file_config(explicit: Option<&str>) -> Result<FileConfig, String> {
+    let Some(path) = config_path(explicit) else {
+        return Ok(FileConfig::default());
+    };
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(FileConfig::default());
+        }
+        Err(e) => return Err(format!("caccia: cannot read {}: {e}", path.display())),
+    };
+    toml::from_str(&text)
+        .map_err(|e| format!("caccia: cannot parse {}: {e}", path.display()))
+}
+
+/// Precedence: `$CACCIA_SEARXNG_URL` > config file > default.
+fn resolve_base_url(env: Option<String>, file: &FileConfig) -> String {
+    env.filter(|v| !v.is_empty())
+        .or_else(|| file.searxng_url.clone())
+        .unwrap_or_else(|| caccia_core::DEFAULT_BASE_URL.to_string())
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    for arg in &args {
+    let mut config_arg: Option<String> = None;
+    let mut rest: Vec<&String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--config" => {
+                i += 1;
+                match args.get(i) {
+                    Some(value) => config_arg = Some(value.clone()),
+                    None => {
+                        eprintln!("caccia: --config needs a value");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            other if other.starts_with("--config=") => {
+                config_arg = Some(other["--config=".len()..].to_string());
+            }
+            _ => rest.push(&args[i]),
+        }
+        i += 1;
+    }
+    for arg in &rest {
         eprintln!("caccia: ignoring unknown argument {arg:?}");
     }
-    let base = std::env::var("CACCIA_SEARXNG_URL")
-        .unwrap_or_else(|_| caccia_core::DEFAULT_BASE_URL.to_string());
+    let file_config = match load_file_config(config_arg.as_deref()) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let base = resolve_base_url(std::env::var("CACCIA_SEARXNG_URL").ok(), &file_config);
     let client = match Client::from_base_url(&base) {
         Ok(c) => c,
         Err(e) => {
@@ -95,5 +172,27 @@ fn main() -> ExitCode {
             eprintln!("caccia: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn precedence_env_over_file_over_default() {
+        let file = FileConfig { searxng_url: Some("http://file:1".into()) };
+        assert_eq!(resolve_base_url(Some("http://env:2".into()), &file), "http://env:2");
+        assert_eq!(resolve_base_url(None, &file), "http://file:1");
+        assert_eq!(resolve_base_url(Some(String::new()), &file), "http://file:1");
+        let empty = FileConfig::default();
+        assert_eq!(resolve_base_url(None, &empty), caccia_core::DEFAULT_BASE_URL);
+    }
+
+    #[test]
+    fn file_config_parses_and_refuses_unknown_keys() {
+        let cfg: FileConfig = toml::from_str("searxng_url = \"http://x:9\"\n").expect("parse");
+        assert_eq!(cfg.searxng_url.as_deref(), Some("http://x:9"));
+        assert!(toml::from_str::<FileConfig>("bogus = 1\n").is_err());
     }
 }

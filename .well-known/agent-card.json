@@ -1,0 +1,65 @@
+{
+  "capabilities": {
+    "extensions": [
+      {
+        "description": "This agent's interface is MCP over stdio, not A2A. The card is a capability manifest and discovery record, not an A2A endpoint declaration; no A2A endpoint exists for this agent. The params carry the invocation facts a client config generator needs to wire this server from the card alone.",
+        "params": {
+          "generatedFrom": {
+            "date": "2026-12-15",
+            "generator": "gunsmith 0.8.0",
+            "sourceCommit": "446b685"
+          },
+          "implementation": "rmcp",
+          "interface": "mcp",
+          "invocation": {
+            "args": [],
+            "command": "/opt/caccia/bin/caccia",
+            "protocolEra": "2026-07-28",
+            "transport": "stdio"
+          },
+          "registryName": "ai.qompass/caccia",
+          "tools": [
+            "caccia_engines",
+            "caccia_health",
+            "caccia_search"
+          ]
+        },
+        "required": false,
+        "uri": "https://qompass.ai/extensions/mcp-interface/v1"
+      }
+    ],
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "description": "Qompass AI's Caccia MCP server: an MCP server (stdio transport, rmcp, MCP modern era 2026-07-28) exposing the search surface of a local SearXNG instance — metasearch with per-engine provenance (caccia_search), the instance's registered engines as the instance reports them (caccia_engines), and instance health with latency and wake reporting (caccia_health). SearXNG is the estate's web access layer: upstream SearXNG run unmodified under its AGPL terms, bound to 127.0.0.1, woken by a systemd socket unit when a call arrives and stopped again when it idles. Caccia is the MCP face in front of it; it holds no index of its own and is not a search engine. Every answer is data with provenance (instance, retrieval time, per-engine attribution); a result is what an engine returned, never a verified fact. This card is a discovery record and capability manifest for catalogues, registries, and client-config generators; caccia does not expose an A2A endpoint.",
+  "documentationUrl": "https://github.com/qompassai/caccia",
+  "name": "Caccia",
+  "provider": {
+    "organization": "Qompass AI",
+    "url": "https://qompass.ai"
+  },
+  "skills": [
+    {
+      "description": "caccia_search: Search via the local SearXNG instance with per-engine provenance (caccia_engines, caccia_health, caccia_search).",
+      "id": "caccia-surface",
+      "name": "caccia surface",
+      "tags": [
+        "mcp"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "protocolBinding": "https://qompass.ai/extensions/mcp-interface/v1",
+      "protocolVersion": "1.0",
+      "url": "/opt/caccia/bin/caccia"
+    }
+  ],
+  "version": "0.1.0"
+}

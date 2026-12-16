@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "ai.qompass/caccia": {
+        "agentCard": ".well-known/agent-card.json",
+        "packages": "omitted: nothing is published yet. Package entries are added at publication, when the published artifact exists and its hash can be recorded truthfully."
+      },
+      "ai.qompass/caccia/generated-from": {
+        "date": "2026-12-15",
+        "generator": "gunsmith 0.8.0",
+        "sourceCommit": "446b685"
+      },
+      "ai.qompass/identity": {
+        "about": "https://qompass.ai/about",
+        "contact": "mailto:map@qompass.ai",
+        "githubOrganization": "https://github.com/qompassai",
+        "huggingFace": "https://huggingface.co/qompass",
+        "mcpCatalog": "https://qompass.ai/solutions/mcp-servers/",
+        "orcid": "https://orcid.org/0000-0002-0302-4812",
+        "publisher": "Qompass AI",
+        "zenodoCommunity": "https://zenodo.org/communities/qompassai"
+      }
+    }
+  },
+  "description": "Web search MCP face for a local on-demand SearXNG instance: metasearch with per-engine provenance.",
+  "name": "ai.qompass/caccia",
+  "packages": [],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/qompassai/caccia"
+  },
+  "title": "Caccia",
+  "version": "0.1.0",
+  "websiteUrl": "https://qompass.ai/solutions/caccia/"
+}

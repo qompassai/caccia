@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "caccia": {
+      "command": "/opt/caccia/bin/caccia",
+      "args": [
+        "serve"
+      ]
+    }
+  }
+}
